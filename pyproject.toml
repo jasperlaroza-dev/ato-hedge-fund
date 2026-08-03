@@ -53,6 +53,7 @@ dev = [
 
 [project.scripts]
 ato-hedge-fund = "ato_hedge_fund.cli:main"
+ato-hf = "ato_hedge_fund.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
