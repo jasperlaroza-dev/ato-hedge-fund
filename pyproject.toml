@@ -1,0 +1,72 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ato-hedge-fund"
+version = "0.1.0"
+description = "Institutional-grade autonomous hedge fund: multi-agent intelligence + quant factors + ICT/SMC patterns with real risk management"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.11"
+authors = [
+    {name = "Jaz Laroza", email = "jasper@budgetwyze.com"},
+]
+keywords = ["trading", "hedge-fund", "ai", "agents", "ict", "smc", "quant", "factors", "risk-management"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Financial and Insurance Industry",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Office/Business :: Financial :: Investment",
+]
+
+dependencies = [
+    # Core
+    "pandas>=2.0.0,<3.0.0",
+    "numpy>=1.24.0,<3.0.0",
+    "scipy>=1.10.0",
+    "pyyaml>=6.0.0",
+    "python-dotenv>=1.0.0",
+    "rich>=13.0.0",
+    # LLM agents (from ai-hedge-fund)
+    "langchain>=0.3.7,<0.4",
+    "langchain-core>=0.3.0,<0.4",
+    "langchain-anthropic>=0.3.0,<0.4",
+    "langchain-openai>=0.3.0,<0.4",
+    "langgraph>=0.2.56,<0.3",
+    # HTTP
+    "httpx>=0.27.0",
+    "requests>=2.31.0",
+    # Data
+    "bottleneck>=1.3.7",  # optional but speeds up factor zoo 100x
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-cov>=4.0.0",
+    "black>=23.7.0",
+    "ruff>=0.1.0",
+]
+
+[project.scripts]
+ato-hedge-fund = "ato_hedge_fund.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+
+[tool.black]
+line-length = 100
+target-version = ["py311"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"

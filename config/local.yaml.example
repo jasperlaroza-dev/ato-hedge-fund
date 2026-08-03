@@ -1,0 +1,17 @@
+# Local configuration — copy from default.yaml and customize.
+# This file is gitignored — safe for credentials.
+# Never commit this file.
+
+mode: paper
+
+symbols:
+  - ticker: EURUSD=X
+    type: forex
+    broker: oanda
+    strategies: [fvg_retest, liquidity_sweep]
+    active: true
+  - ticker: BTCUSDT
+    type: crypto
+    broker: bybit
+    strategies: [fvg_retest, liquidity_sweep]
+    active: true

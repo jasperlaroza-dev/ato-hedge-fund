@@ -1,0 +1,254 @@
+# ATO Hedge Fund — Default Configuration
+# ========================================
+# Copy to config/local.yaml and customize. Never commit credentials.
+
+mode: paper  # paper | live | backtest
+
+# ── Symbols ─────────────────────────────────────────────────────────
+# Each symbol specifies its broker, asset type, and active strategies.
+# Strategies map to PatternDetector patterns (see patterns/detector.py).
+
+symbols:
+  # ── Forex (via OANDA) ──
+  - ticker: EURUSD=X
+    name: EUR/USD
+    type: forex
+    broker: oanda
+    strategies: [fvg_retest, liquidity_sweep, void_rejection]
+    active: true
+
+  - ticker: GBPUSD=X
+    name: GBP/USD
+    type: forex
+    broker: oanda
+    strategies: [fvg_retest, liquidity_sweep, void_rejection]
+    active: true
+
+  - ticker: USDJPY=X
+    name: USD/JPY
+    type: forex
+    broker: oanda
+    strategies: [fvg_retest, liquidity_sweep]
+    active: true
+
+  - ticker: XAUUSD=X
+    name: XAU/USD (Gold)
+    type: commodity
+    broker: oanda
+    strategies: [fvg_retest, liquidity_sweep, void_rejection]
+    active: true
+
+  # ── Crypto (via Bybit) ──
+  - ticker: BTCUSDT
+    name: Bitcoin / Tether
+    type: crypto
+    broker: bybit
+    strategies: [fvg_retest, liquidity_sweep, void_rejection]
+    active: true
+
+  - ticker: ETHUSDT
+    name: Ethereum / Tether
+    type: crypto
+    broker: bybit
+    strategies: [fvg_retest, liquidity_sweep, void_rejection]
+    active: true
+
+  - ticker: SOLUSDT
+    name: Solana / Tether
+    type: crypto
+    broker: bybit
+    strategies: [fvg_retest, liquidity_sweep]
+    active: true
+
+  # ── US Stocks (via Tiger) ──
+  - ticker: AAPL
+    name: Apple Inc
+    type: stock
+    broker: tiger
+    strategies: [fvg_retest, liquidity_sweep, stochastic_divergence]
+    active: false  # enable after Tiger credentials configured
+
+  - ticker: TSLA
+    name: Tesla Inc
+    type: stock
+    broker: tiger
+    strategies: [fvg_retest, liquidity_sweep, stochastic_divergence]
+    active: false
+
+  - ticker: NVDA
+    name: NVIDIA Corp
+    type: stock
+    broker: tiger
+    strategies: [fvg_retest, liquidity_sweep, stochastic_divergence]
+    active: false
+
+# ── Timeframes ──────────────────────────────────────────────────────
+# ICT/SMC multi-timeframe: HTF bias → MTF confirmation → LTF entry
+timeframe: 15m          # MTF — main analysis timeframe
+higher_timeframe: 1h    # HTF — structural bias
+entry_timeframe: 5m     # LTF — entry trigger
+cycle_interval_minutes: 3  # how often to run a cycle
+
+# ── Signal Sources ─────────────────────────────────────────────────
+# Weights must sum to 1.0. Patterns are primary (deterministic ICT/SMC).
+# Agents are LLM macro thesis overlay. Factors are quant confluence.
+
+signal_sources:
+  patterns:
+    enabled: true
+    weight: 0.5           # 50% — ICT/SMC pattern signals (primary)
+    # PatternDetector patterns to run
+    patterns:
+      - liquidity_sweep_with_confirm
+      - swing_failure_pattern
+      - fvg_retest_entry
+      - ob_retest_entry
+      - breaker_retest_entry
+      - stochastic_divergence
+      - void_rejection
+    # Indicators to compute before pattern detection
+    indicators:
+      - swing_points
+      - fvg
+      - order_blocks
+      - breakers
+      - bos
+      - atr
+      - stochastic
+      - sessions
+
+  agents:
+    enabled: true
+    weight: 0.3           # 30% — LLM investor persona agents
+    agents:
+      - druckenmiller     # macro trend, central bank divergence
+      - taleb             # tail risk, antifragility
+      - technical_analyst # ICT/SMC technical analysis
+      - sentiment         # social/news sentiment
+      - burry             # contrarian, crowded trade detection
+    # LLM provider: anthropic | openai
+    llm_provider: anthropic
+    llm_model: claude-sonnet-4-20250514
+
+  factors:
+    enabled: true
+    weight: 0.2           # 20% — quant factor confluence
+    # Which factor zoos to enable
+    zoos:
+      - alpha101
+      - qlib158
+      - academic
+    # Composite method: average of ts_rank-normalized factors
+    composite_method: ts_rank_average
+    # Lookback for ts_rank normalization
+    rank_lookback: 50
+
+# ── Risk Layer ──────────────────────────────────────────────────────
+# All risk management is deterministic — never LLM-generated.
+
+risk:
+  # Position sizing
+  risk_per_trade: 0.025        # 2.5% of equity per trade
+  max_positions: 4             # max concurrent positions across all brokers
+  max_positions_per_symbol: 2  # max positions on one symbol
+  max_daily_trades: 10
+
+  # Per-asset-class position limits
+  asset_limits:
+    forex_max_positions: 3
+    crypto_max_positions: 3
+    commodity_max_positions: 3
+    stock_max_positions: 3
+
+  # Drawdown protection
+  daily_drawdown_limit: 0.005   # 0.5% daily drawdown → circuit breaker trip
+  open_drawdown_limit: 0.08     # 8% open (unrealized) drawdown → trip
+  daily_loss_limit: 500.0       # $ daily loss cap
+  max_consecutive_losses: 5     # halt after 5 consecutive losses
+  circuit_breaker_cooldown_minutes: 30
+  inactivity_timeout_hours: 24.0
+
+  # Aggregate risk gates
+  max_aggregate_risk_pct: 0.05  # 5% total portfolio risk cap
+  portfolio_risk_limit_pct: 0.05
+  portfolio_currency: USD        # base currency for cross-broker aggregation
+
+  # Pre-trade gate
+  pre_trade_gate:
+    enabled: true
+    fail_closed: true
+    minimum_score: 70.0          # combined signal score threshold (0-100)
+    minimum_confidence: 0.5      # combined confidence threshold (0-1)
+    minimum_rr: 1.5              # minimum risk-reward ratio
+
+  # Kelly criterion
+  kelly:
+    enabled: true
+    min_trades_for_kelly: 10     # need 10+ trades before using Kelly
+    fallback_risk_pct: 0.01      # 1% fallback when insufficient history
+    max_risk_pct: 0.05           # hard cap on Kelly fraction
+
+  # Portfolio optimizer (runs between Kelly and dual risk gate)
+  portfolio_optimizer: risk_parity  # none | risk_parity | equal_vol | max_div | mean_variance
+  optimizer_lookback: 60          # bars of return history for covariance
+
+# ── Brokers ────────────────────────────────────────────────────────
+# Credentials are read from environment variables, never hardcoded.
+# Tiger also needs a private key file on disk.
+
+brokers:
+  tiger:
+    # Get credentials at https://www.tigerbrokers.com/openapi
+    tiger_id: ${TIGER_TIGER_ID}
+    private_key_path: ${TIGER_PRIVATE_KEY_PATH}
+    account: ${TIGER_ACCOUNT}      # 17 digits = paper, 5-10 = live
+    profile: paper                  # paper | live-readonly | live
+    timeout: 15.0
+
+  oanda:
+    # Get credentials at https://developer.oanda.com
+    api_key: ${OANDA_API_KEY}
+    account_id: ${OANDA_ACCOUNT_ID}
+    base_url: https://api-fxpractice.oanda.com  # practice | live
+    timeout: 15.0
+
+  bybit:
+    # Get credentials at https://bybit-exchange.github.io/docs/v5/intro
+    api_key: ${BYBIT_API_KEY}
+    api_secret: ${BYBIT_API_SECRET}
+    testnet: true
+    base_url: https://api-testnet.bybit.com  # testnet | mainnet
+    timeout: 15.0
+
+# ── LLM Providers ──────────────────────────────────────────────────
+# API keys from environment. Used by agent runner.
+
+llm:
+  anthropic:
+    api_key: ${ANTHROPIC_API_KEY}
+    model: claude-sonnet-4-20250514
+    max_tokens: 1024
+
+  openai:
+    api_key: ${OPENAI_API_KEY}
+    model: gpt-4o
+    max_tokens: 1024
+
+# ── Backtest ────────────────────────────────────────────────────────
+backtest:
+  initial_capital: 10000.0
+  # Bar step for walking through historical data (1 = every bar, 5 = every 5th)
+  step: 1
+  # Warmup bars before signal generation starts
+  warmup_bars: 100
+  # Commission model (per trade)
+  commission_per_trade: 0.0
+  # Slippage model (basis points)
+  slippage_bps: 0.0
+
+# ── Logging ─────────────────────────────────────────────────────────
+logging:
+  level: INFO  # DEBUG | INFO | WARNING | ERROR
+  format: "%(asctime)s [%(name)s] %(levelname)s: %(message)s"
+  # File logging (optional)
+  file: null   # set to path to enable file logging
