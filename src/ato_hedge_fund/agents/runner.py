@@ -15,7 +15,18 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+from pathlib import Path
 from typing import Any
+
+# Auto-load .env from project root
+try:
+    from dotenv import load_dotenv
+    _env_path = Path(__file__).resolve().parents[3] / ".env"
+    if _env_path.exists():
+        load_dotenv(_env_path)
+except ImportError:
+    pass
 
 from ato_hedge_fund.agents.state import (
     AgentState,
@@ -49,15 +60,41 @@ class AgentRunner:
     ) -> None:
         self.agent_names = agent_names or DEFAULT_AGENTS
         self._llm_client = llm_client
+        self._llm_model: str | None = None
 
     def _get_client(self):
-        """Get or create LLM client."""
+        """Get or create LLM client.
+
+        Priority:
+        1. Ollama Cloud (open models, OpenAI-compatible endpoint)
+        2. Anthropic Claude
+        3. OpenAI GPT-4o
+        4. None (agents return neutral signals)
+        """
         if self._llm_client is not None:
             return self._llm_client
 
-        # Try Anthropic first
+        # Try Ollama Cloud first (OpenAI-compatible)
+        ollama_key = os.environ.get("OLLAMA_API_KEY", "")
+        if ollama_key:
+            try:
+                from openai import OpenAI
+                self._llm_client = OpenAI(
+                    api_key=ollama_key,
+                    base_url=os.environ.get(
+                        "OLLAMA_BASE_URL", "https://ollama.com/v1"
+                    ),
+                )
+                self._llm_model = os.environ.get(
+                    "OLLAMA_MODEL", "glm-5.2:cloud"
+                )
+                logger.info("Using Ollama Cloud LLM (model=%s)", self._llm_model)
+                return self._llm_client
+            except ImportError:
+                pass
+
+        # Try Anthropic
         try:
-            import os
             api_key = os.environ.get("ANTHROPIC_API_KEY", "")
             if api_key:
                 import anthropic
@@ -68,7 +105,6 @@ class AgentRunner:
 
         # Try OpenAI
         try:
-            import os
             api_key = os.environ.get("OPENAI_API_KEY", "")
             if api_key:
                 from openai import OpenAI
@@ -189,10 +225,11 @@ Respond as a JSON object with these exact keys:
             )
             return response.content[0].text
 
-        # OpenAI
+        # OpenAI-compatible (OpenAI, Ollama Cloud, etc.)
         if hasattr(client, "chat") and hasattr(client.chat, "completions"):
+            model = self._llm_model or "gpt-4o"
             response = client.chat.completions.create(
-                model="gpt-4o",
+                model=model,
                 max_tokens=1024,
                 messages=[
                     {"role": "system", "content": system_prompt},

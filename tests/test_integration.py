@@ -188,6 +188,8 @@ class TestFullPipeline:
                 min_score=30.0,
                 min_confidence=0.2,
                 min_rr=0.5,
+                enable_agents=False,
+                enable_factors=False,
             ),
             initial_capital=10000.0,
         )

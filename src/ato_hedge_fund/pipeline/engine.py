@@ -54,6 +54,10 @@ class EngineConfig:
     agent_weight: float = 0.3
     factor_weight: float = 0.2
 
+    # Signal source toggles
+    enable_agents: bool = True
+    enable_factors: bool = True
+
     # Risk parameters
     risk_per_trade: float = 0.025
     max_positions: int = 4
@@ -219,31 +223,33 @@ class HedgeFundEngine:
                 "htf_trend": "neutral",
             }
 
-        # 2. Run agents
+        # 2. Run agents (skip if disabled)
         agent_state = AgentState(
             task=f"Analyze {', '.join(symbols)} for trading opportunities",
             symbols=symbols,
         )
         agent_state.pattern_context = pattern_contexts
         agent_state.market_data = market_data
-        agent_state = self.agent_runner.run(agent_state)
+        if self.config.enable_agents:
+            agent_state = self.agent_runner.run(agent_state)
 
-        # 3. Compute factors
+        # 3. Compute factors (skip if disabled)
         factor_results: dict[str, pd.DataFrame] = {}
-        for symbol in symbols:
-            if data_fetcher is None:
-                continue
-            df = data_fetcher.get_candles(symbol)
-            if df is not None and len(df) > 50:
-                panel = {
-                    "close": df[["close"]],
-                    "open": df[["open"]],
-                    "high": df[["high"]],
-                    "low": df[["low"]],
-                    "volume": df[["volume"]] if "volume" in df.columns else pd.DataFrame(0, index=df.index, columns=["volume"]),
-                }
-                composite = self.factor_registry.compute_composite(panel)
-                factor_results[symbol] = composite
+        if self.config.enable_factors:
+            for symbol in symbols:
+                if data_fetcher is None:
+                    continue
+                df = data_fetcher.get_candles(symbol)
+                if df is not None and len(df) > 50:
+                    panel = {
+                        "close": df[["close"]],
+                        "open": df[["open"]],
+                        "high": df[["high"]],
+                        "low": df[["low"]],
+                        "volume": df[["volume"]] if "volume" in df.columns else pd.DataFrame(0, index=df.index, columns=["volume"]),
+                    }
+                    composite = self.factor_registry.compute_composite(panel)
+                    factor_results[symbol] = composite
 
         # 4. Combine signals for each symbol
         for symbol in symbols:
