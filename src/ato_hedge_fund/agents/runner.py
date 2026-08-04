@@ -133,6 +133,7 @@ class AgentRunner:
                     symbol=symbol,
                     state=state,
                     client=client,
+                    model=config.get("model"),
                 )
                 state.contributions.append(contribution)
 
@@ -145,6 +146,7 @@ class AgentRunner:
         symbol: str,
         state: AgentState,
         client: Any = None,
+        model: str | None = None,
     ) -> SignalContribution:
         """Run a single agent and parse its output into a SignalContribution."""
         if client is None:
@@ -178,7 +180,7 @@ Respond as a JSON object with these exact keys:
 """
 
         try:
-            response = self._call_llm(client, prompt, user_message)
+            response = self._call_llm(client, prompt, user_message, model=model)
             return self._parse_response(agent_name, symbol, response)
         except Exception as e:
             logger.error("Agent %s failed for %s: %s", agent_name, symbol, e)
@@ -213,12 +215,19 @@ Respond as a JSON object with these exact keys:
 
         return "\n".join(parts) if parts else "No additional context available."
 
-    def _call_llm(self, client: Any, system_prompt: str, user_message: str) -> str:
-        """Call the LLM client with system + user messages."""
+    def _call_llm(self, client: Any, system_prompt: str, user_message: str, model: str | None = None) -> str:
+        """Call the LLM client with system + user messages.
+
+        Args:
+            client: LLM client (OpenAI-compatible or Anthropic)
+            system_prompt: System prompt for the agent persona
+            user_message: User message with market context
+            model: Per-agent model override. If None, uses default for client type.
+        """
         # Anthropic
         if hasattr(client, "messages") and hasattr(client.messages, "create"):
             response = client.messages.create(
-                model="claude-sonnet-4-20250514",
+                model=model or "claude-sonnet-4-20250514",
                 max_tokens=1024,
                 system=system_prompt,
                 messages=[{"role": "user", "content": user_message}],
@@ -227,9 +236,9 @@ Respond as a JSON object with these exact keys:
 
         # OpenAI-compatible (OpenAI, Ollama Cloud, etc.)
         if hasattr(client, "chat") and hasattr(client.chat, "completions"):
-            model = self._llm_model or "gpt-4o"
+            use_model = model or self._llm_model or "gpt-4o"
             response = client.chat.completions.create(
-                model=model,
+                model=use_model,
                 max_tokens=1024,
                 messages=[
                     {"role": "system", "content": system_prompt},

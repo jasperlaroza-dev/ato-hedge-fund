@@ -158,31 +158,31 @@ Otherwise, neutral with low confidence.
 AGENT_REGISTRY = {
     "druckenmiller": {
         "prompt": STANLEY_DRUCKENMILLER_PROMPT,
-        "model": "claude-sonnet-4-20250514",
+        "model": "glm-5.2",
         "description": "Macro trend analysis, central bank divergence, asymmetric opportunities",
         "default_weight": 0.25,
     },
     "taleb": {
         "prompt": NASSIM_TALEB_PROMPT,
-        "model": "claude-sonnet-4-20250514",
+        "model": "mistral-large-3:675b",
         "description": "Tail risk, antifragility, convexity assessment",
         "default_weight": 0.20,
     },
     "technical_analyst": {
         "prompt": TECHNICAL_ANALYST_PROMPT,
-        "model": "claude-sonnet-4-20250514",
+        "model": "kimi-k2.7-code",
         "description": "ICT/SMC technical analysis with pattern context",
         "default_weight": 0.30,
     },
     "sentiment": {
         "prompt": SENTIMENT_PROMPT,
-        "model": "claude-sonnet-4-20250514",
+        "model": "glm-5.2",
         "description": "Social/news sentiment and positioning analysis",
         "default_weight": 0.10,
     },
     "burry": {
         "prompt": MICHAEL_BURRY_PROMPT,
-        "model": "claude-sonnet-4-20250514",
+        "model": "deepseek-v4-pro",
         "description": "Contrarian, crowded trade detection, deep value",
         "default_weight": 0.15,
     },
