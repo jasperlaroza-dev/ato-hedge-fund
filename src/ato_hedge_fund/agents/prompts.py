@@ -176,7 +176,7 @@ AGENT_REGISTRY = {
     },
     "sentiment": {
         "prompt": SENTIMENT_PROMPT,
-        "model": "glm-5.2",
+        "model": "qwen3.5:397b",
         "description": "Social/news sentiment and positioning analysis",
         "default_weight": 0.10,
     },
