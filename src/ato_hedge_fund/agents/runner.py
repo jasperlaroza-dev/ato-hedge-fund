@@ -86,7 +86,7 @@ class AgentRunner:
                     ),
                 )
                 self._llm_model = os.environ.get(
-                    "OLLAMA_MODEL", "glm-5.2:cloud"
+                    "OLLAMA_MODEL", "qwen3.5:397b-cloud"
                 )
                 logger.info("Using Ollama Cloud LLM (model=%s)", self._llm_model)
                 return self._llm_client
